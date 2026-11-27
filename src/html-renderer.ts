@@ -787,6 +787,18 @@ section.${c}>footer { z-index: 1; }
 					selector = `.${this.className} ${subStyle.target}, ` + selector;
 
 				styleText += this.styleToString(selector, subStyle.values);
+
+				// Word draws a list marker in the paragraph's run properties, so a paragraph style's run values reach
+				// its :before marker too; renderNumbering emits later at equal specificity, so the level's own rPr wins.
+				if (style.target == "p" && subStyle.target == "span") {
+					const marker = markerValues(subStyle.values);
+					if (marker) {
+						const markerSelector = defautStyles[style.target] == style
+							? `.${this.className} p:before, p.${style.cssName}:before`
+							: `p.${style.cssName}:before`;
+						styleText += this.styleToString(markerSelector, marker);
+					}
+				}
 			}
 		}
 
@@ -1662,4 +1674,17 @@ function findParent<T extends OpenXmlElement>(elem: OpenXmlElement, type: DomTyp
 		parent = parent.parent;
 
 	return <T>parent;
+}
+
+const markerProperties = ["font-family", "font-size", "font-weight", "font-style", "color"];
+
+function markerValues(values: Record<string, string>): Record<string, string> | null {
+	const result: Record<string, string> = {};
+
+	for (const key of markerProperties) {
+		if (values[key] != null)
+			result[key] = values[key];
+	}
+
+	return Object.keys(result).length > 0 ? result : null;
 }
